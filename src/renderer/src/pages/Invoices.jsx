@@ -133,6 +133,30 @@ export default function Estimates() {
           return updated
         })
       }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (rowIndex > 0) setTimeout(() => focusCell(rowIndex - 1, colIndex), 0)
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      if (rowIndex < items.length - 1) {
+        setTimeout(() => focusCell(rowIndex + 1, colIndex), 0)
+      } else {
+        setItems((prev) => {
+          const updated = [...prev, EMPTY_ROW()]
+          setTimeout(() => focusCell(updated.length - 1, colIndex), 20)
+          return updated
+        })
+      }
+    } else if (e.key === 'ArrowLeft' && e.target.type !== 'number') {
+      if (e.target.selectionStart === 0 && colIndex > 0) {
+        e.preventDefault()
+        setTimeout(() => focusCell(rowIndex, colIndex - 1), 0)
+      }
+    } else if (e.key === 'ArrowRight' && e.target.type !== 'number') {
+      if (e.target.selectionEnd === e.target.value.length && colIndex < totalCols - 1) {
+        e.preventDefault()
+        setTimeout(() => focusCell(rowIndex, colIndex + 1), 0)
+      }
     }
   }
 
