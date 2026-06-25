@@ -26,6 +26,8 @@ export function initDatabase() {
       customer_id INTEGER NOT NULL,
       date TEXT NOT NULL,
       total REAL DEFAULT 0,
+      custom_title TEXT,
+      note TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
     );
@@ -67,7 +69,23 @@ export function initDatabase() {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS products (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      rate REAL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
   `)
+
+  // Migration: add custom_title if it doesn't exist yet (for existing DBs)
+  const cols = db.pragma('table_info(invoices)').map((c) => c.name)
+  if (!cols.includes('custom_title')) {
+    db.prepare('ALTER TABLE invoices ADD COLUMN custom_title TEXT').run()
+  }
+  if (!cols.includes('note')) {
+    db.prepare('ALTER TABLE invoices ADD COLUMN note TEXT').run()
+  }
 
   return db
 }
@@ -137,8 +155,8 @@ export function createInvoice(data) {
   const createInvoiceTx = db.transaction((invoiceData) => {
     // Insert invoice
     const invoiceResult = db
-      .prepare('INSERT INTO invoices (customer_id, date, total) VALUES (?, ?, ?)')
-      .run(invoiceData.customer_id, invoiceData.date, invoiceData.total)
+      .prepare('INSERT INTO invoices (customer_id, date, total, custom_title, note) VALUES (?, ?, ?, ?, ?)')
+      .run(invoiceData.customer_id, invoiceData.date, invoiceData.total, invoiceData.custom_title || null, invoiceData.note || null)
 
     const invoiceId = invoiceResult.lastInsertRowid
 
@@ -157,10 +175,15 @@ export function createInvoice(data) {
   return createInvoiceTx(data)
 }
 
+export function updateInvoiceTitle(id, customTitle) {
+  db.prepare('UPDATE invoices SET custom_title = ? WHERE id = ?').run(customTitle || null, id)
+  return { success: true }
+}
+
 export function getInvoicesByCustomer(customerId) {
   return db
     .prepare(
-      `SELECT i.*, c.name as customer_name
+      `SELECT i.*, c.name as customer_name, c.phone as customer_phone
       FROM invoices i
       JOIN customers c ON c.id = i.customer_id
       WHERE i.customer_id = ?
@@ -189,7 +212,7 @@ export function getInvoiceDetails(invoiceId) {
 export function getAllInvoices() {
   return db
     .prepare(
-      `SELECT i.*, c.name as customer_name
+      `SELECT i.*, c.name as customer_name, c.phone as customer_phone
       FROM invoices i
       JOIN customers c ON c.id = i.customer_id
       ORDER BY i.date DESC, i.created_at DESC`
@@ -200,6 +223,41 @@ export function getAllInvoices() {
 export function deleteInvoice(id) {
   db.prepare('DELETE FROM invoices WHERE id = ?').run(id)
   return { success: true }
+}
+
+export function updateInvoice(data) {
+  const updateInvoiceTx = db.transaction((invoiceData) => {
+    // Recalculate total from items
+    const total = invoiceData.items.reduce((sum, item) => sum + (item.amount || 0), 0)
+
+    // Update invoice header
+    db.prepare('UPDATE invoices SET date = ?, total = ? WHERE id = ?').run(
+      invoiceData.date,
+      total,
+      invoiceData.id
+    )
+    // Preserve custom_title and note if provided
+    if ('custom_title' in invoiceData) {
+      db.prepare('UPDATE invoices SET custom_title = ? WHERE id = ?').run(invoiceData.custom_title || null, invoiceData.id)
+    }
+    if ('note' in invoiceData) {
+      db.prepare('UPDATE invoices SET note = ? WHERE id = ?').run(invoiceData.note || null, invoiceData.id)
+    }
+
+    // Replace all items: delete old, insert new
+    db.prepare('DELETE FROM invoice_items WHERE invoice_id = ?').run(invoiceData.id)
+
+    const itemStmt = db.prepare(
+      'INSERT INTO invoice_items (invoice_id, item_name, qty, rate, amount) VALUES (?, ?, ?, ?, ?)'
+    )
+    for (const item of invoiceData.items) {
+      itemStmt.run(invoiceData.id, item.item_name, item.qty, item.rate, item.amount)
+    }
+
+    return { id: invoiceData.id, ...invoiceData, total }
+  })
+
+  return updateInvoiceTx(data)
 }
 
 // ─── Payment Operations ───────────────────────────────────────────
@@ -215,7 +273,7 @@ export function addPayment(data) {
 export function getPaymentsByCustomer(customerId) {
   return db
     .prepare(
-      `SELECT p.*, c.name as customer_name
+      `SELECT p.*, c.name as customer_name, c.phone as customer_phone
       FROM payments p
       JOIN customers c ON c.id = p.customer_id
       WHERE p.customer_id = ?
@@ -227,7 +285,7 @@ export function getPaymentsByCustomer(customerId) {
 export function getAllPayments() {
   return db
     .prepare(
-      `SELECT p.*, c.name as customer_name
+      `SELECT p.*, c.name as customer_name, c.phone as customer_phone
       FROM payments p
       JOIN customers c ON c.id = p.customer_id
       ORDER BY p.payment_date DESC, p.created_at DESC`
@@ -238,6 +296,17 @@ export function getAllPayments() {
 export function deletePayment(id) {
   db.prepare('DELETE FROM payments WHERE id = ?').run(id)
   return { success: true }
+}
+
+export function getPaymentById(id) {
+  return db
+    .prepare(
+      `SELECT p.*, c.name as customer_name, c.phone as customer_phone
+      FROM payments p
+      JOIN customers c ON c.id = p.customer_id
+      WHERE p.id = ?`
+    )
+    .get(id)
 }
 
 // Employee Operations
@@ -310,6 +379,38 @@ export function deleteEmployeePayment(id) {
   return { success: true }
 }
 
+// ─── Product / Item Catalog ────────────────────────────────────────
+
+export function getProducts() {
+  return db.prepare('SELECT * FROM products ORDER BY name ASC').all()
+}
+
+export function searchProducts(query) {
+  return db
+    .prepare('SELECT * FROM products WHERE name LIKE ? ORDER BY name ASC LIMIT 15')
+    .all(`%${query}%`)
+}
+
+export function addProduct(data) {
+  const stmt = db.prepare('INSERT OR REPLACE INTO products (name, rate) VALUES (?, ?)')
+  const result = stmt.run(data.name.trim(), Number(data.rate) || 0)
+  return { id: result.lastInsertRowid, name: data.name.trim(), rate: Number(data.rate) || 0 }
+}
+
+export function updateProduct(data) {
+  db.prepare('UPDATE products SET name = ?, rate = ? WHERE id = ?').run(
+    data.name.trim(),
+    Number(data.rate) || 0,
+    data.id
+  )
+  return data
+}
+
+export function deleteProduct(id) {
+  db.prepare('DELETE FROM products WHERE id = ?').run(id)
+  return { success: true }
+}
+
 export function getEmployeeStatement(employeeId) {
   const employee = db
     .prepare(
@@ -345,7 +446,7 @@ export function getDashboardStats() {
 
   const recentInvoices = db
     .prepare(
-      `SELECT i.*, c.name as customer_name
+      `SELECT i.*, c.name as customer_name, c.phone as customer_phone
       FROM invoices i
       JOIN customers c ON c.id = i.customer_id
       ORDER BY i.created_at DESC

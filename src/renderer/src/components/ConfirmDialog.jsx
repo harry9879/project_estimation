@@ -7,7 +7,7 @@ export default function ConfirmDialog({ isOpen, onClose, onConfirm, title, messa
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal-content"
-        style={{ maxWidth: '400px' }}
+        style={{ maxWidth: '520px' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-col items-center text-center">

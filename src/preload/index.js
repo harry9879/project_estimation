@@ -10,15 +10,20 @@ const api = {
   updateCustomer: (data) => ipcRenderer.invoke('db:customers:update', data),
   deleteCustomer: (id) => ipcRenderer.invoke('db:customers:delete', id),
   getCustomerById: (id) => ipcRenderer.invoke('db:customers:getById', id),
+  downloadCustomerHistory: (id) => ipcRenderer.invoke('db:customers:downloadHistory', id),
+  sendCustomerHistoryOnWhatsApp: (id) => ipcRenderer.invoke('db:customers:sendHistoryWhatsApp', id),
 
   // ─── Invoice Operations ───────────────────────────────────────
   createInvoice: (data) => ipcRenderer.invoke('db:invoices:create', data),
+  updateInvoice: (data) => ipcRenderer.invoke('db:invoices:update', data),
+  updateInvoiceTitle: (id, customTitle) => ipcRenderer.invoke('db:invoices:updateTitle', id, customTitle),
   getInvoicesByCustomer: (customerId) =>
     ipcRenderer.invoke('db:invoices:getByCustomer', customerId),
   getInvoiceDetails: (invoiceId) => ipcRenderer.invoke('db:invoices:getDetails', invoiceId),
   getAllInvoices: () => ipcRenderer.invoke('db:invoices:getAll'),
   deleteInvoice: (id) => ipcRenderer.invoke('db:invoices:delete', id),
   downloadInvoicePdf: (id) => ipcRenderer.invoke('db:invoices:downloadPdf', id),
+  sendInvoicePdfOnWhatsApp: (id) => ipcRenderer.invoke('db:invoices:sendPdfWhatsApp', id),
 
   // ─── Payment Operations ───────────────────────────────────────
   addPayment: (data) => ipcRenderer.invoke('db:payments:add', data),
@@ -26,6 +31,9 @@ const api = {
     ipcRenderer.invoke('db:payments:getByCustomer', customerId),
   getAllPayments: () => ipcRenderer.invoke('db:payments:getAll'),
   deletePayment: (id) => ipcRenderer.invoke('db:payments:delete', id),
+  downloadPaymentReceiptPdf: (id) => ipcRenderer.invoke('db:payments:downloadReceiptPdf', id),
+  sendPaymentReceiptPdfOnWhatsApp: (id) =>
+    ipcRenderer.invoke('db:payments:sendReceiptPdfWhatsApp', id),
 
   // Employee Operations
   getEmployees: () => ipcRenderer.invoke('db:employees:getAll'),
@@ -46,7 +54,14 @@ const api = {
 
   // ─── Export / Import ───────────────────────────────
   exportData: () => ipcRenderer.invoke('db:data:export'),
-  importData: () => ipcRenderer.invoke('db:data:import')
+  importData: () => ipcRenderer.invoke('db:data:import'),
+
+  // ─── Product Catalog ───────────────────────────────
+  getProducts: () => ipcRenderer.invoke('db:products:getAll'),
+  searchProducts: (query) => ipcRenderer.invoke('db:products:search', query),
+  addProduct: (data) => ipcRenderer.invoke('db:products:add', data),
+  updateProduct: (data) => ipcRenderer.invoke('db:products:update', data),
+  deleteProduct: (id) => ipcRenderer.invoke('db:products:delete', id)
 }
 
 if (process.contextIsolated) {

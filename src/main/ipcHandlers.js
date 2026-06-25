@@ -9,6 +9,8 @@ import {
   deleteCustomer,
   getCustomerById,
   createInvoice,
+  updateInvoice,
+  updateInvoiceTitle,
   getInvoicesByCustomer,
   getInvoiceDetails,
   getAllInvoices,
@@ -29,10 +31,18 @@ import {
   getDashboardStats,
   getCustomerSummary,
   exportAllData,
-  importAllData
+  importAllData,
+  getProducts,
+  searchProducts,
+  addProduct,
+  updateProduct,
+  deleteProduct
 } from './database'
 import { downloadEmployeeStatementPdf } from './employeeStatementPdf'
-import { downloadInvoicePdf } from './invoicePdf'
+import { createInvoicePdfFile, downloadInvoicePdf } from './invoicePdf'
+import { createCustomerHistoryPdfFile, downloadCustomerHistoryPdf } from './customerHistoryPdf'
+import { createPaymentReceiptPdfFile, downloadPaymentReceiptPdf } from './paymentReceiptPdf'
+import { sendWhatsAppDocument } from './whatsappSender'
 
 export function registerIpcHandlers() {
   // ─── Customer Handlers ──────────────────────────────────────────
@@ -48,16 +58,36 @@ export function registerIpcHandlers() {
   ipcMain.handle('db:invoices:getByCustomer', (_, customerId) => getInvoicesByCustomer(customerId))
   ipcMain.handle('db:invoices:getDetails', (_, invoiceId) => getInvoiceDetails(invoiceId))
   ipcMain.handle('db:invoices:getAll', () => getAllInvoices())
+  ipcMain.handle('db:invoices:update', (_, data) => updateInvoice(data))
+  ipcMain.handle('db:invoices:updateTitle', (_, id, customTitle) => updateInvoiceTitle(id, customTitle))
   ipcMain.handle('db:invoices:delete', (_, id) => deleteInvoice(id))
   ipcMain.handle('db:invoices:downloadPdf', (event, id) =>
     downloadInvoicePdf(id, BrowserWindow.fromWebContents(event.sender))
   )
+  ipcMain.handle('db:invoices:sendPdfWhatsApp', async (_, id) => {
+    const pdf = await createInvoicePdfFile(id)
+    return sendWhatsAppDocument(pdf)
+  })
+  ipcMain.handle('db:customers:downloadHistory', (event, id) =>
+    downloadCustomerHistoryPdf(id, BrowserWindow.fromWebContents(event.sender))
+  )
+  ipcMain.handle('db:customers:sendHistoryWhatsApp', async (_, id) => {
+    const pdf = await createCustomerHistoryPdfFile(id)
+    return sendWhatsAppDocument(pdf)
+  })
 
   // ─── Payment Handlers ──────────────────────────────────────────
   ipcMain.handle('db:payments:add', (_, data) => addPayment(data))
   ipcMain.handle('db:payments:getByCustomer', (_, customerId) => getPaymentsByCustomer(customerId))
   ipcMain.handle('db:payments:getAll', () => getAllPayments())
   ipcMain.handle('db:payments:delete', (_, id) => deletePayment(id))
+  ipcMain.handle('db:payments:downloadReceiptPdf', (event, id) =>
+    downloadPaymentReceiptPdf(id, BrowserWindow.fromWebContents(event.sender))
+  )
+  ipcMain.handle('db:payments:sendReceiptPdfWhatsApp', async (_, id) => {
+    const pdf = await createPaymentReceiptPdfFile(id)
+    return sendWhatsAppDocument(pdf)
+  })
 
   // Employee Handlers
   ipcMain.handle('db:employees:getAll', () => getEmployees())
@@ -75,9 +105,16 @@ export function registerIpcHandlers() {
     downloadEmployeeStatementPdf(id, BrowserWindow.fromWebContents(event.sender))
   )
 
-  // ─── Dashboard & Summary ───────────────────────────────────────
+  // ─── Dashboard & Summary ──────────────────────────────
   ipcMain.handle('db:dashboard:stats', () => getDashboardStats())
   ipcMain.handle('db:customers:summary', (_, customerId) => getCustomerSummary(customerId))
+
+  // ─── Product Catalog ───────────────────────────────────
+  ipcMain.handle('db:products:getAll', () => getProducts())
+  ipcMain.handle('db:products:search', (_, query) => searchProducts(query))
+  ipcMain.handle('db:products:add', (_, data) => addProduct(data))
+  ipcMain.handle('db:products:update', (_, data) => updateProduct(data))
+  ipcMain.handle('db:products:delete', (_, id) => deleteProduct(id))
 
   // ─── Export / Import ─────────────────────────────────────────────
   ipcMain.handle('db:data:export', async (event) => {

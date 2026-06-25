@@ -3,7 +3,6 @@ import Sidebar from './components/Sidebar'
 import Dashboard from './pages/Dashboard'
 import Customers from './pages/Customers'
 import CustomerDetail from './pages/CustomerDetail'
-import Employees from './pages/Employees'
 import Invoices from './pages/Invoices'
 import Payments from './pages/Payments'
 
@@ -38,8 +37,6 @@ export default function App() {
         return <Invoices />
       case 'payments':
         return <Payments />
-      case 'employees':
-        return <Employees />
       default:
         return <Dashboard onNavigate={handleNavigate} />
     }

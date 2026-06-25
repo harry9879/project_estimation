@@ -6,7 +6,8 @@ import {
   IndianRupee,
   CalendarDays,
   User,
-  Filter
+  Filter,
+  Download
 } from 'lucide-react'
 import Modal from '../components/Modal'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -20,6 +21,7 @@ export default function Payments() {
   const [deleteConfirm, setDeleteConfirm] = useState(null)
   const [filterCustomer, setFilterCustomer] = useState('')
   const [search, setSearch] = useState('')
+  const [downloadingId, setDownloadingId] = useState(null)
 
   // Form state
   const [formData, setFormData] = useState({
@@ -96,6 +98,19 @@ export default function Payments() {
       maximumFractionDigits: 2
     })
   }
+
+  async function handleDownloadReceipt(paymentId) {
+    try {
+      setDownloadingId(paymentId)
+      await window.api.downloadPaymentReceiptPdf(paymentId)
+    } catch (err) {
+      console.error('Failed to download payment receipt:', err)
+    } finally {
+      setDownloadingId(null)
+    }
+  }
+
+
 
   const filteredCustomersList = customers.filter(
     (c) =>
@@ -207,7 +222,15 @@ export default function Payments() {
                     </span>
                   </td>
                   <td>
-                    <div className="flex justify-end">
+                    <div className="flex justify-end gap-1">
+                      <button
+                        onClick={() => handleDownloadReceipt(payment.id)}
+                        disabled={downloadingId === payment.id}
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-dark-400 hover:text-accent-cyan hover:bg-accent-cyan/10 transition-colors cursor-pointer border-0 bg-transparent"
+                        title="Download Receipt PDF"
+                      >
+                        <Download size={15} />
+                      </button>
                       <button
                         onClick={() => setDeleteConfirm(payment)}
                         className="w-8 h-8 rounded-lg flex items-center justify-center text-dark-400 hover:text-accent-rose hover:bg-accent-rose/10 transition-colors cursor-pointer border-0 bg-transparent"

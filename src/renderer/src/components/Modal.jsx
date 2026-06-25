@@ -7,7 +7,7 @@ export default function Modal({ isOpen, onClose, title, children, wide }) {
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal-content"
-        style={wide ? { maxWidth: '720px' } : {}}
+        style={wide ? { maxWidth: '960px', width: 'min(92vw, 960px)' } : {}}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-6">

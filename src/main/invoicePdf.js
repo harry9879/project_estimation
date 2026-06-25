@@ -1,5 +1,5 @@
-import { BrowserWindow, dialog } from 'electron'
-import { writeFile } from 'fs/promises'
+import { app, BrowserWindow, dialog, shell } from 'electron'
+import { writeFile, unlink } from 'fs/promises'
 import { basename, join } from 'path'
 import { getInvoiceDetails } from './database'
 
@@ -46,7 +46,7 @@ function createInvoiceHtml(invoice) {
         <style>
           @page {
             size: A4;
-            margin: 18mm;
+            margin: 12mm;
           }
 
           * {
@@ -58,8 +58,8 @@ function createInvoiceHtml(invoice) {
             color: #111827;
             background: #ffffff;
             font-family: Arial, Helvetica, sans-serif;
-            font-size: 13px;
-            line-height: 1.45;
+            font-size: 11px;
+            line-height: 1.3;
           }
 
           .invoice {
@@ -70,13 +70,13 @@ function createInvoiceHtml(invoice) {
             display: flex;
             align-items: flex-start;
             justify-content: space-between;
-            gap: 32px;
-            padding-bottom: 24px;
+            gap: 20px;
+            padding-bottom: 12px;
             border-bottom: 2px solid #111827;
           }
 
           .brand {
-            font-size: 24px;
+            font-size: 18px;
             font-weight: 800;
             letter-spacing: 0;
           }
@@ -90,36 +90,36 @@ function createInvoiceHtml(invoice) {
           }
 
           .invoice-title h1 {
-            margin: 0 0 8px;
-            font-size: 30px;
+            margin: 0 0 4px;
+            font-size: 22px;
             line-height: 1;
           }
 
           .meta {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 22px;
-            margin: 26px 0;
+            gap: 14px;
+            margin: 14px 0;
           }
 
           .box {
-            min-height: 112px;
-            padding: 16px;
+            min-height: 70px;
+            padding: 10px;
             border: 1px solid #e5e7eb;
-            border-radius: 8px;
+            border-radius: 6px;
           }
 
           .label {
-            margin: 0 0 8px;
+            margin: 0 0 4px;
             color: #6b7280;
-            font-size: 11px;
+            font-size: 9px;
             font-weight: 700;
             text-transform: uppercase;
           }
 
           .customer-name {
-            margin: 0 0 4px;
-            font-size: 18px;
+            margin: 0 0 2px;
+            font-size: 14px;
             font-weight: 800;
           }
 
@@ -129,17 +129,17 @@ function createInvoiceHtml(invoice) {
           }
 
           th {
-            padding: 11px 10px;
+            padding: 5px 6px;
             color: #374151;
             background: #f3f4f6;
             border-bottom: 1px solid #d1d5db;
-            font-size: 11px;
+            font-size: 9px;
             text-align: left;
             text-transform: uppercase;
           }
 
           td {
-            padding: 12px 10px;
+            padding: 4px 6px;
             border-bottom: 1px solid #e5e7eb;
             vertical-align: top;
           }
@@ -150,10 +150,16 @@ function createInvoiceHtml(invoice) {
           }
 
           .total-row td {
-            padding-top: 18px;
+            padding-top: 10px;
             border-bottom: 0;
-            font-size: 16px;
+            font-size: 13px;
             font-weight: 800;
+          }
+
+          .sno {
+            text-align: center;
+            color: #6b7280;
+            width: 36px;
           }
 
           .total-label {
@@ -161,12 +167,30 @@ function createInvoiceHtml(invoice) {
           }
 
           .footer {
-            margin-top: 34px;
-            padding-top: 14px;
+            margin-top: 16px;
+            padding-top: 8px;
             color: #6b7280;
             border-top: 1px solid #e5e7eb;
-            font-size: 12px;
+            font-size: 10px;
             text-align: center;
+          }
+          .note-box {
+            margin-top: 14px;
+            padding: 8px 12px;
+            border-left: 3px solid #374151;
+            background: #f9fafb;
+            border-radius: 0 4px 4px 0;
+          }
+
+          .note-box .label {
+            margin-bottom: 3px;
+          }
+
+          .note-text {
+            margin: 0;
+            font-size: 11px;
+            color: #374151;
+            white-space: pre-wrap;
           }
         </style>
       </head>
@@ -174,8 +198,8 @@ function createInvoiceHtml(invoice) {
         <main class="invoice">
           <section class="header">
             <div>
-              <div class="brand">ShopManager</div>
-              <div class="muted">Shop Management System</div>
+              <div class="brand">ROUGH ESTIMATE</div>
+              <div class="muted">Electrical Store</div>
             </div>
             <div class="invoice-title">
               <h1>Estimate</h1>
@@ -201,7 +225,8 @@ function createInvoiceHtml(invoice) {
           <table>
             <thead>
               <tr>
-                <th style="width: 48%">Item</th>
+                <th class="sno">S.No.</th>
+                <th style="width: 44%">Item</th>
                 <th class="num">Qty</th>
                 <th class="num">Rate</th>
                 <th class="num">Amount</th>
@@ -210,8 +235,9 @@ function createInvoiceHtml(invoice) {
             <tbody>
               ${items
                 .map(
-                  (item) => `
+                  (item, index) => `
                     <tr>
+                      <td class="sno">${index + 1}</td>
                       <td>${escapeHtml(item.item_name)}</td>
                       <td class="num">${formatNumber(item.qty)}</td>
                       <td class="num">${formatCurrency(item.rate)}</td>
@@ -221,17 +247,84 @@ function createInvoiceHtml(invoice) {
                 )
                 .join('')}
               <tr class="total-row">
-                <td colspan="3" class="total-label">Total</td>
+                <td colspan="4" class="total-label">Total</td>
                 <td class="num">${formatCurrency(invoice.total)}</td>
               </tr>
             </tbody>
           </table>
+
+          ${invoice.note ? `
+          <div class="note-box">
+            <p class="label">Note</p>
+            <p class="note-text">${escapeHtml(invoice.note)}</p>
+          </div>
+          ` : ''}
 
           <div class="footer">Thank you for your business.</div>
         </main>
       </body>
     </html>
   `
+}
+
+
+async function writeInvoicePdf(invoice, filePath) {
+  const pdfWindow = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      offscreen: true,
+      sandbox: true
+    }
+  })
+
+  // Write HTML to a temp file to avoid Windows data: URL length limits
+  const tmpHtmlPath = join(app.getPath('temp'), `inv-preview-${Date.now()}.html`)
+
+  try {
+    const html = createInvoiceHtml(invoice)
+    await writeFile(tmpHtmlPath, html, 'utf-8')
+    await pdfWindow.loadFile(tmpHtmlPath)
+
+    const pdf = await pdfWindow.webContents.printToPDF({
+      printBackground: true,
+      pageSize: 'A4',
+      margins: {
+        marginType: 'default'
+      }
+    })
+
+    await writeFile(filePath, pdf)
+    return filePath
+  } finally {
+    if (!pdfWindow.isDestroyed()) {
+      pdfWindow.close()
+    }
+    unlink(tmpHtmlPath).catch(() => {})
+  }
+}
+
+export async function createInvoicePdfFile(invoiceId, filePath) {
+  const invoice = getInvoiceDetails(invoiceId)
+
+  if (!invoice) {
+    throw new Error('Invoice not found')
+  }
+
+  const targetPath =
+    filePath ||
+    join(
+      app.getPath('temp'),
+      safeFileName(`estimate-${invoice.id}-${invoice.customer_name}.pdf`)
+    )
+
+  await writeInvoicePdf(invoice, targetPath)
+
+  return {
+    filePath: targetPath,
+    filename: safeFileName(`estimate-${invoice.id}-${invoice.customer_name}.pdf`),
+    phone: invoice.customer_phone,
+    caption: `Estimate #${invoice.id} dated ${invoice.date} for ${invoice.customer_name}`
+  }
 }
 
 export async function downloadInvoicePdf(invoiceId, parentWindow) {
@@ -257,31 +350,7 @@ export async function downloadInvoicePdf(invoiceId, parentWindow) {
     return { canceled: true }
   }
 
-  const pdfWindow = new BrowserWindow({
-    show: false,
-    webPreferences: {
-      offscreen: true,
-      sandbox: true
-    }
-  })
-
-  try {
-    const html = createInvoiceHtml(invoice)
-    await pdfWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
-
-    const pdf = await pdfWindow.webContents.printToPDF({
-      printBackground: true,
-      pageSize: 'A4',
-      margins: {
-        marginType: 'default'
-      }
-    })
-
-    await writeFile(filePath, pdf)
-    return { canceled: false, filePath }
-  } finally {
-    if (!pdfWindow.isDestroyed()) {
-      pdfWindow.close()
-    }
-  }
+  await writeInvoicePdf(invoice, filePath)
+  await shell.openPath(filePath)
+  return { canceled: false, filePath }
 }

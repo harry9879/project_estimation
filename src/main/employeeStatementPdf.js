@@ -40,7 +40,7 @@ function createStatementHtml(statement) {
         <style>
           @page {
             size: A4;
-            margin: 18mm;
+            margin: 12mm;
           }
 
           * {
@@ -52,21 +52,21 @@ function createStatementHtml(statement) {
             color: #111827;
             background: #ffffff;
             font-family: Arial, Helvetica, sans-serif;
-            font-size: 13px;
-            line-height: 1.45;
+            font-size: 11px;
+            line-height: 1.3;
           }
 
           .header {
             display: flex;
             align-items: flex-start;
             justify-content: space-between;
-            gap: 32px;
-            padding-bottom: 24px;
+            gap: 20px;
+            padding-bottom: 12px;
             border-bottom: 2px solid #111827;
           }
 
           .brand {
-            font-size: 24px;
+            font-size: 18px;
             font-weight: 800;
           }
 
@@ -79,36 +79,36 @@ function createStatementHtml(statement) {
           }
 
           .title h1 {
-            margin: 0 0 8px;
-            font-size: 28px;
+            margin: 0 0 4px;
+            font-size: 22px;
             line-height: 1;
           }
 
           .meta {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 22px;
-            margin: 26px 0;
+            gap: 14px;
+            margin: 14px 0;
           }
 
           .box {
-            min-height: 118px;
-            padding: 16px;
+            min-height: 70px;
+            padding: 10px;
             border: 1px solid #e5e7eb;
-            border-radius: 8px;
+            border-radius: 6px;
           }
 
           .label {
-            margin: 0 0 8px;
+            margin: 0 0 4px;
             color: #6b7280;
-            font-size: 11px;
+            font-size: 9px;
             font-weight: 700;
             text-transform: uppercase;
           }
 
           .employee-name {
-            margin: 0 0 4px;
-            font-size: 18px;
+            margin: 0 0 2px;
+            font-size: 14px;
             font-weight: 800;
           }
 
@@ -118,17 +118,17 @@ function createStatementHtml(statement) {
           }
 
           th {
-            padding: 11px 10px;
+            padding: 5px 6px;
             color: #374151;
             background: #f3f4f6;
             border-bottom: 1px solid #d1d5db;
-            font-size: 11px;
+            font-size: 9px;
             text-align: left;
             text-transform: uppercase;
           }
 
           td {
-            padding: 12px 10px;
+            padding: 4px 6px;
             border-bottom: 1px solid #e5e7eb;
             vertical-align: top;
           }
@@ -139,9 +139,9 @@ function createStatementHtml(statement) {
           }
 
           .total-row td {
-            padding-top: 18px;
+            padding-top: 10px;
             border-bottom: 0;
-            font-size: 16px;
+            font-size: 13px;
             font-weight: 800;
           }
 
@@ -150,17 +150,23 @@ function createStatementHtml(statement) {
           }
 
           .empty {
-            padding: 28px 10px;
+            padding: 16px 6px;
             color: #6b7280;
             text-align: center;
           }
 
+          .sno {
+            text-align: center;
+            color: #6b7280;
+            width: 36px;
+          }
+
           .footer {
-            margin-top: 34px;
-            padding-top: 14px;
+            margin-top: 16px;
+            padding-top: 8px;
             color: #6b7280;
             border-top: 1px solid #e5e7eb;
-            font-size: 12px;
+            font-size: 10px;
             text-align: center;
           }
         </style>
@@ -169,7 +175,6 @@ function createStatementHtml(statement) {
         <main>
           <section class="header">
             <div>
-              <div class="brand">ShopManager</div>
               <div class="muted">Employee account statement</div>
             </div>
             <div class="title">
@@ -195,6 +200,7 @@ function createStatementHtml(statement) {
           <table>
             <thead>
               <tr>
+                <th class="sno">S.No.</th>
                 <th>Date</th>
                 <th>Note</th>
                 <th class="num">Amount</th>
@@ -205,8 +211,9 @@ function createStatementHtml(statement) {
                 payments.length
                   ? payments
                       .map(
-                        (payment) => `
+                        (payment, index) => `
                           <tr>
+                            <td class="sno">${index + 1}</td>
                             <td>${escapeHtml(payment.payment_date)}</td>
                             <td>${escapeHtml(payment.note || '-')}</td>
                             <td class="num">${formatCurrency(payment.amount)}</td>
@@ -214,16 +221,16 @@ function createStatementHtml(statement) {
                         `
                       )
                       .join('')
-                  : '<tr><td colspan="3" class="empty">No employee payments recorded.</td></tr>'
+                  : '<tr><td colspan="4" class="empty">No employee payments recorded.</td></tr>'
               }
               <tr class="total-row">
-                <td colspan="2" class="total-label">Total Paid</td>
+                <td colspan="3" class="total-label">Total Paid</td>
                 <td class="num">${formatCurrency(totalPayments)}</td>
               </tr>
             </tbody>
           </table>
 
-          <div class="footer">This statement reflects employee payments recorded in ShopManager.</div>
+          <div class="footer">This statement reflects employee payments recorded.</div>
         </main>
       </body>
     </html>
